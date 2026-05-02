@@ -1,0 +1,7 @@
+# SearXNG runtime — contains secret_key and container-owned config
+searxng/.env
+searxng/core-config/
+searxng/README.md
+
+# Claude local settings
+.claude/settings.local.json
