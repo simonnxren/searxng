@@ -11,6 +11,15 @@ services:
     volumes:
       - ./core-config/:/etc/searxng/:Z
       - core-data:/var/cache/searxng/
+    healthcheck:
+      # Liveness only: confirms the HTTP service is responsive.
+      # Secret-key validity is a startup-only concern, not retried — check the
+      # container logs on first boot for "ultrasecretkey" warnings instead.
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
 volumes:
   core-data:
