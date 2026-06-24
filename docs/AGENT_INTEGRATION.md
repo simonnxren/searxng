@@ -168,27 +168,41 @@ async def search_web(query: str, num_results: int = 5, category: str = "general"
 TOOL_SPEC = {
     "name": "search_web",
     "description": (
-        "Search the live web. Use for any question whose answer may have changed "
-        "since 2024, for current events, or to verify factual claims."
+        "Search the live web. Use whenever the user asks about current events, "
+        "recent releases, prices, schedules, or factual claims that may have "
+        "changed since model training. Prefer this over guessing."
     ),
     "input_schema": {
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "The search query."},
-            "category": {
+            "mode": {
                 "type": "string",
-                "enum": ["general", "news", "science", "it"],
+                "enum": ["web", "news", "docs", "academic"],
                 "description": (
-                    "general for web; news for recent events; "
-                    "science for academic papers; it for code/docs/packages."
+                    "web for broad search; news for recent events; docs for "
+                    "official product/library documentation; academic for papers."
                 ),
-                "default": "general",
+                "default": "web",
+            },
+            "site": {
+                "type": "string",
+                "description": "Optional domain to constrain docs/web searches, e.g. fastapi.tiangolo.com.",
             },
         },
         "required": ["query"],
     },
 }
 ```
+
+Map those modes to SearXNG parameters in your client:
+
+| Mode | SearXNG params | Query rewrite |
+|---|---|---|
+| `web` | `categories=general` | Use the user's query as written. |
+| `news` | `categories=news`, usually `time_range=day` or `week` | Include proper nouns and date-sensitive terms. |
+| `docs` | `categories=general` | Prefer official docs terms; if `site` is set, prepend `site:{site}`. |
+| `academic` | `categories=science` | Prefer exact paper title, author, year, `arxiv`, DOI, or venue terms. |
 
 ### LangChain
 
@@ -219,22 +233,37 @@ Admin Settings → Web Search:
 
 ### Choose the right category
 
-The curated engine pool fans out differently per category. Don't pin `engines=...` — let the category routing pick the best mix:
+The curated engine pool fans out differently per category. Don't pin `engines=...` by default — let category routing pick the best mix, then refine the query if ranking is noisy:
 
 | Need | Use |
 |---|---|
 | Open-ended web search | `categories=general` (google, bing, startpage, duckduckgo, brave, wikipedia) |
 | Recent events / news | `categories=news` (google news, bing news) |
-| Academic papers, citations | `categories=science` (arxiv, semantic scholar) |
-| Code, libraries, docs | `categories=it` (github, stackoverflow, mdn, pypi) |
+| Official docs / library usage | `categories=general` plus `official docs` or `site:docs-domain.example` |
+| Academic papers, citations | `categories=science` with exact-title/author/year terms |
+| Package, repository, or Q&A search | `categories=it` (github, stackoverflow, mdn, pypi) |
 
 You can also combine: `categories=general,news`.
 
 > **Not supported in this deployment:** `categories=images`, `videos`, `music`, `map`, `files`, `social media`, `dictionaries`. Every image/video/etc. engine is `disabled: true` in our curated pool, so these return zero results. If you need image search, activate a specific engine explicitly via `engines=bing+images` (or similar) — but expect that engine to get rate-limited quickly under automated use.
 
+### Compose better queries
+
+The search quality issue is usually query routing, not SearXNG availability. Use these patterns before changing engines:
+
+| Task | Better query pattern | Notes |
+|---|---|---|
+| Official framework docs | `site:fastapi.tiangolo.com dependency injection` | Use `categories=general`; the `it` category can over-weight StackOverflow, MDN, Docker Hub, and GitHub. |
+| Product/vendor docs | `site:docs.anthropic.com prompt caching` or `Anthropic prompt caching official docs` | Prefer a `site:` filter when the docs domain is known. |
+| Recent news | `company/product/event keywords`, `time_range=day|week`, `categories=news` | Run separate searches for separate claims. |
+| Academic paper lookup | `"Attention Is All You Need" Vaswani 2017 arxiv` | Exact title/author/year beats broad concept queries. |
+| Broad academic survey | `retrieval augmented generation survey 2025 arxiv` | Expect noisier ranking; inspect more results or re-query with specific venues/authors. |
+
+If a query returns plausible but off-target results, rewrite once with a domain, title, author, product name, or year before retrying the same broad query.
+
 ### Cap result count
 
-The default response has up to ~20 results. For LLM context efficiency, slice to **5** (general) or **3** (deep-dive). Each result already contains a `content` snippet — re-fetching the URL with an HTTP client is rarely needed unless the agent needs full-page content.
+The default response can include dozens of results. For LLM context efficiency, slice to **5** for web/news/docs and **8-10** for academic search where ranking is noisier. Each result already contains a `content` snippet — re-fetching the URL with an HTTP client is rarely needed unless the agent needs full-page content.
 
 ### Set a sensible timeout
 
@@ -273,6 +302,10 @@ The single biggest quality lever is the natural-language description the LLM see
 For multi-step agents, also describe **how to compose queries**:
 
 > "Write the query as a human would type it into a search box: keywords and proper nouns, no filler words. For multi-part questions, run separate searches for each part rather than one combined query."
+
+Also describe the mode behavior:
+
+> "For official documentation, prefer `mode=docs` with a `site` value when the docs domain is known. For academic papers, prefer exact titles, author names, years, arXiv IDs, or DOI terms. If results are off-target, rewrite the query once with a domain or exact title before giving up."
 
 ---
 
