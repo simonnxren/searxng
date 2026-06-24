@@ -84,20 +84,18 @@ sudo usermod -aG docker $USER
 
 ## 4. Installation: Docker Compose (Recommended)
 
-> **Important:** The legacy [`searxng/searxng-docker`](https://github.com/searxng/searxng-docker) repo is **deprecated**. The current official method ("compose instancing") pulls templates directly from the main `searxng/searxng` repository.
+> **Important:** The legacy [`searxng/searxng-docker`](https://github.com/searxng/searxng-docker) repo is **deprecated**. The current official method is "compose instancing" from the main `searxng/searxng` repository. This repo keeps a local copy of that shape, plus local AI-agent defaults.
 
-### Step 1 — Create the environment
+### Step 1 — Create the local environment
 
 ```bash
-mkdir -p ./searxng/core-config/
 cd ./searxng/
-
-curl -fsSL \
-  -O https://raw.githubusercontent.com/searxng/searxng/master/container/docker-compose.yml \
-  -O https://raw.githubusercontent.com/searxng/searxng/master/container/.env.example
-
 cp -i .env.example .env
+cp -i core-config/settings.example.yml core-config/settings.yml
+cp -i core-config/limiter.example.toml core-config/limiter.toml
 ```
+
+This repo tracks the Compose file and safe examples. The ignored runtime files (`.env`, `core-config/settings.yml`, and `core-config/limiter.toml`) are host-specific.
 
 ### Step 2 — Review the compose file
 
@@ -122,9 +120,16 @@ SEARXNG_VERSION=latest
 SEARXNG_HOST=127.0.0.1
 
 SEARXNG_PORT=8080
+# SEARXNG_SECRET is generated below and stored only in the ignored .env file.
 ```
 
-> **Security note:** the default in `.env.example` is `[::]` (all interfaces). For a local-only AI agent setup, set `SEARXNG_HOST=127.0.0.1`. Only use `[::]` or `0.0.0.0` when exposing the service intentionally behind a reverse proxy.
+Generate the secret value:
+
+```bash
+printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+```
+
+> **Security note:** this repo's `.env.example` binds to `127.0.0.1`. Only use `[::]` or `0.0.0.0` when exposing the service intentionally behind a firewall or reverse proxy.
 
 ### Step 4 — Start the services
 
@@ -133,16 +138,14 @@ docker compose up -d
 docker compose logs -f core
 ```
 
-On first start, SearXNG creates `core-config/settings.yml` with safe defaults. Visit `http://localhost:8080` to verify the UI loads.
+Visit `http://localhost:8080` to verify the UI loads.
 
-### Step 5 — Generate a secret key
+### Step 5 — Confirm the secret key
 
-The default `secret_key` is `ultrasecretkey` — replace it before any non-local use:
+The tracked `settings.example.yml` contains the placeholder `ultrasecretkey`, but `.env` should set `SEARXNG_SECRET`, which overrides that value at runtime. Confirm the ignored `.env` contains a generated value before any non-local use:
 
 ```bash
-docker compose down
-sed -i "s|ultrasecretkey|$(openssl rand -hex 32)|g" core-config/settings.yml
-docker compose up -d
+grep '^SEARXNG_SECRET=' .env
 ```
 
 ### Resulting directory structure
@@ -151,7 +154,9 @@ docker compose up -d
 ./searxng/
 ├── core-config/
 │   ├── settings.yml
-│   ├── limiter.toml       (create this manually if needed)
+│   ├── limiter.toml
+│   ├── settings.example.yml
+│   ├── limiter.example.toml
 │   └── favicons.toml      (optional)
 ├── .env
 ├── .env.example
@@ -348,7 +353,7 @@ curl "http://localhost:8080/search?q=claude+ai&format=json" | python3 -m json.to
 | `format` | `json`, `html`, `csv`, `rss` | must be in `settings.yml` |
 | `categories` | `general`, `news`, `images`, `science` | filter by category |
 | `engines` | `brave,duckduckgo` | comma-separated, override per request |
-| `lang` | `en`, `zh`, `de`, etc. | result language |
+| `language` | `en`, `zh`, `de`, etc. | result language |
 | `time_range` | `day`, `week`, `month`, `year` | recency filter |
 | `safesearch` | `0`, `1`, `2` | off / moderate / strict |
 | `pageno` | `1`, `2`, ... | pagination |
@@ -424,7 +429,7 @@ Generate password: `htpasswd -c /etc/nginx/.htpasswd agent_user`
 
 ### Why Valkey (Redis) is required
 
-The built-in SearXNG limiter is stateful — it tracks per-IP request counts across all uWSGI worker processes. Without Valkey, the limiter cannot share state between workers and effectively doesn't function.
+The built-in SearXNG limiter is stateful and requires Valkey. Without Valkey, the limiter cannot keep the request state it needs to function correctly.
 
 ### Limiter config (`core-config/limiter.toml`)
 
@@ -647,7 +652,7 @@ async def search_web(query: str, num_results: int = 5) -> str:
 
 - [ ] Generate a unique `secret_key` with `openssl rand -hex 32` (or `SEARXNG_SECRET=...` in `.env`)
 - [ ] Set `public_instance: false` in `settings.yml`
-- [ ] Set `SEARXNG_HOST=127.0.0.1` in `.env` for local-only deployments (default `[::]` exposes to all interfaces)
+- [ ] Set `SEARXNG_HOST=127.0.0.1` in `.env` for local-only deployments
 - [ ] Use Nginx/Caddy for TLS on any networked deployment — never serve raw HTTP
 - [ ] Add HTTP Basic Auth on the proxy if the endpoint is network-accessible
 - [ ] Configure `trusted_proxies` in `limiter.toml` so the limiter sees real client IPs
@@ -725,7 +730,7 @@ Add `json` to `search.formats` in `settings.yml` and restart the container.
 
 ### Empty results / all engines unresponsive
 
-- Check outbound internet from the container: `docker exec searxng curl -s https://brave.com`
+- Check outbound internet from the container: `docker compose exec core wget -qO- https://brave.com`
 - Check if engines are rate-limited: look for `unresponsive_engines` in JSON response
 - Switch to less-blocked engines (disable Google/Bing)
 
@@ -747,7 +752,7 @@ server:
 
 Option 2 — Whitelist the agent's IP in `limiter.toml`:
 ```toml
-[botdetection.ip_limit]
+[botdetection.ip_lists]
 pass_ip = ["172.17.0.0/16"]   # Docker bridge network
 ```
 
@@ -764,11 +769,11 @@ Or via env: `SEARXNG_VALKEY_URL=valkey://searxng-valkey:6379/0`.
 
 ### Container starts but returns 500
 
-Check logs: `docker compose logs searxng`
+Check logs: `docker compose logs core`
 
 Common cause: malformed `settings.yml` (YAML is whitespace-sensitive). Validate with:
 ```bash
-python3 -c "import yaml; yaml.safe_load(open('searxng/settings.yml'))"
+ruby -e "require 'yaml'; YAML.load_file('core-config/settings.yml')"
 ```
 
 ---
@@ -791,7 +796,7 @@ python3 -c "import yaml; yaml.safe_load(open('searxng/settings.yml'))"
 
 ## Sources
 
-- [SearXNG Official Documentation (2026.4.29)](https://docs.searxng.org/)
+- [SearXNG Official Documentation (2026.6.23)](https://docs.searxng.org/)
 - [Step-by-step Installation](https://docs.searxng.org/admin/installation-searxng.html)
 - [settings.yml Reference](https://docs.searxng.org/admin/settings/settings.html)
 - [Limiter Documentation](https://docs.searxng.org/admin/searx.limiter.html)
@@ -800,10 +805,6 @@ python3 -c "import yaml; yaml.safe_load(open('searxng/settings.yml'))"
 - [Official Container Compose Template (searxng/searxng)](https://github.com/searxng/searxng/tree/master/container)
 - [Installation: Container — SearXNG Docs](https://docs.searxng.org/admin/installation-docker.html)
 - [Valkey Settings Reference](https://docs.searxng.org/admin/settings/settings_valkey.html)
-- [SearXNG on VPS: avoiding rate-limiting](https://www.serverspan.com/en/blog/searxng-on-a-vps-how-to-run-private-search-without-getting-rate-limited-into-uselessness)
-- [Architecting a Private Search Engine: Production Guide](https://cosmo-edge.com/engineering-searxng-guide-docker/)
-- [SearXNG + AI Agents (askem.eu)](https://askem.eu/en/2026/04/07/searxng-donner-des-yeux-sur-le-web-a-ses-agents-ia/)
-- [Run SearXNG Locally for AI (Medium)](https://medium.com/@gabrielrodewald/run-searxng-locally-to-keep-your-ai-data-private-free-create-custom-agentic-tools-e8f4b5592082)
 - [LangChain SearxNG Integration](https://docs.langchain.com/oss/javascript/integrations/tools/searxng)
 - [n8n SearXNG Tool](https://docs.n8n.io/integrations/builtin/cluster-nodes/sub-nodes/n8n-nodes-langchain.toolsearxng/)
 - [LiteLLM SearXNG](https://docs.litellm.ai/docs/search/searxng)

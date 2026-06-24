@@ -2,7 +2,7 @@
 
 How to wire AI agents (LLM tools, MCP servers, autonomous workers) into the local SearXNG instance running on this host.
 
-> **Scope:** this is for the LAN/Tailscale-only deployment in this repo. No auth, no TLS, no API keys.
+> **Scope:** this repo now defaults to a localhost-only deployment on this PC. No auth, no TLS, no API keys. To expose it to LAN or Tailscale, intentionally change `SEARXNG_HOST` in `searxng/.env` and add firewall/proxy controls.
 
 ---
 
@@ -11,12 +11,12 @@ How to wire AI agents (LLM tools, MCP servers, autonomous workers) into the loca
 | From the agent runs on... | URL |
 |---|---|
 | This host (loopback) | `http://127.0.0.1:8080` |
-| Same LAN | `http://192.168.1.64:8080` |
-| Tailscale (any tailnet device) | `http://100.72.60.91:8080` |
+| Same LAN | Disabled by default. Set `SEARXNG_HOST=0.0.0.0` or a specific LAN IP in `searxng/.env` only if needed. |
+| Tailscale | Disabled by default. Bind to the Tailscale IP only if the tailnet ACLs allow this service. |
 
-Pick the highest-privacy reachable one — Tailscale is recommended for off-LAN devices since traffic is encrypted.
+Pick the highest-privacy reachable one. For agents running on this PC, use loopback.
 
-There is **no authentication**. The instance is firewalled to the trusted networks listed above. Do not add `basic_auth` headers — they will be ignored.
+There is **no authentication** in SearXNG itself. Do not add `basic_auth` headers unless you put a reverse proxy with Basic Auth in front of the service.
 
 ---
 
@@ -24,13 +24,13 @@ There is **no authentication**. The instance is firewalled to the trusted networ
 
 ### `GET /search`
 
-The only endpoint an agent needs. Returns JSON when `format=json` is set (this is enabled in `core-config/settings.yml`).
+The only endpoint an agent needs. Returns JSON when `format=json` is set. The tracked template at `searxng/core-config/settings.example.yml` enables JSON, and this PC has an ignored runtime copy at `searxng/core-config/settings.yml`.
 
 **Required parameters:**
 
 | Param | Type | Description |
 |---|---|---|
-| `q` | string | The query. URL-encode it. Empty queries return HTTP 200 with an empty `results` list. |
+| `q` | string | The query. URL-encode it. Empty JSON/API queries return HTTP 400, so validate before calling. |
 | `format` | `json` | Mandatory for programmatic use. Without it you get HTML. |
 
 **Useful optional parameters:**
@@ -39,7 +39,7 @@ The only endpoint an agent needs. Returns JSON when `format=json` is set (this i
 |---|---|---|
 | `categories` | `general`, `news`, `science`, `it` | Restricts the engine fan-out. For the category tabs listed here, only engines currently enabled in the curated pool respond — see section 5 for the exact mapping. (Non-tab categories like `packages` behave differently and can activate disabled engines; avoid them unless you know what you're doing.) |
 | `engines` | `google,bing,brave` | Comma-separated. Overrides the default engine pool **and bypasses `disabled: true`**, so useful for pulling in specific disabled engines. Use sparingly — pinning engines defeats the resilience of the curated pool. |
-| `language` | `en`, `en-US`, `de`, `auto` | Result language. Defaults to `en` per [settings.yml](../searxng/core-config/settings.yml). |
+| `language` | `en`, `en-US`, `de`, `auto` | Result language. Defaults to `en` per [settings.example.yml](../searxng/core-config/settings.example.yml). |
 | `time_range` | `day`, `week`, `month`, `year` | Recency filter. |
 | `safesearch` | `0`, `1`, `2` | Off / moderate / strict. |
 | `pageno` | `1`, `2`, ... | Pagination, capped at 5 (`max_page` in settings). |
@@ -95,7 +95,7 @@ GET /search?q=transformer+attention&categories=science&format=json
 ```python
 import httpx
 
-SEARXNG_URL = "http://192.168.1.64:8080"
+SEARXNG_URL = "http://127.0.0.1:8080"
 
 async def search(query: str, n: int = 5, category: str = "general") -> list[dict]:
     """Returns up to n results: [{url, title, content, engine, score}, ...]."""
@@ -115,7 +115,7 @@ import requests
 
 def search(query: str, n: int = 5) -> list[dict]:
     r = requests.get(
-        "http://192.168.1.64:8080/search",
+        "http://127.0.0.1:8080/search",
         params={"q": query, "format": "json"},
         timeout=15,
     )
@@ -130,7 +130,7 @@ import httpx
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("websearch")
-SEARXNG = "http://192.168.1.64:8080"
+SEARXNG = "http://127.0.0.1:8080"
 
 @mcp.tool()
 async def search_web(query: str, num_results: int = 5, category: str = "general") -> str:
@@ -196,7 +196,7 @@ TOOL_SPEC = {
 from langchain_community.utilities import SearxSearchWrapper
 
 search = SearxSearchWrapper(
-    searx_host="http://192.168.1.64:8080",
+    searx_host="http://127.0.0.1:8080",
     k=5,
 )
 results = search.run("anthropic claude")
@@ -204,13 +204,13 @@ results = search.run("anthropic claude")
 
 ### n8n
 
-`SearXNG Tool` node, base URL `http://192.168.1.64:8080`. No API key field needed — leave blank.
+`SearXNG Tool` node, base URL `http://127.0.0.1:8080` when n8n runs on this PC. No API key field needed — leave blank.
 
 ### Open WebUI
 
 Admin Settings → Web Search:
 - Engine: `searxng`
-- Query URL: `http://192.168.1.64:8080/search?q=<query>&format=json`
+- Query URL: `http://127.0.0.1:8080/search?q=<query>&format=json`
 - Result Count: `5`
 
 ---
@@ -280,8 +280,8 @@ For multi-step agents, also describe **how to compose queries**:
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `HTTP 403` on `/search?format=json` | `json` not in `search.formats` | Already enabled. If it returns, check [settings.yml](../searxng/core-config/settings.yml#L85). |
-| `HTTP 429` | You're hammering SearXNG's own limiter (only relevant if `limiter: true` is ever flipped on) | Currently `limiter: false` — N/A. |
+| `HTTP 403` on `/search?format=json` | `json` not in `search.formats` | The tracked template enables it. If this returns, compare the ignored runtime `searxng/core-config/settings.yml` with [settings.example.yml](../searxng/core-config/settings.example.yml). |
+| `HTTP 429` | You're hammering SearXNG's own limiter (only relevant if `limiter: true` is ever flipped on) | Current local config uses `limiter: false`; if you enable it, keep Valkey running. |
 | Empty `results`, large `unresponsive_engines` | All upstream engines blocked or transient outage | Retry once. If persistent, check `docker compose logs core` and consider disabling the worst offender. |
 | Connection refused | Container not running or unhealthy | `docker compose ps` should show `(healthy)`. If not, `docker compose logs core`. |
 | Slow (>10s) responses | One engine is timing out and the fan-out waits | Tune per-engine `timeout` in settings.yml, or remove the offender. |
@@ -296,7 +296,7 @@ A lightweight liveness probe the agent can run on startup:
 async def searxng_alive() -> bool:
     try:
         async with httpx.AsyncClient(timeout=3.0) as c:
-            r = await c.get("http://192.168.1.64:8080/healthz")
+            r = await c.get("http://127.0.0.1:8080/healthz")
             return r.status_code == 200
     except Exception:
         return False
@@ -306,16 +306,22 @@ Or just hit `/search?q=ping&format=json` and check for `HTTP 200`.
 
 ---
 
-## 9. Verified behavior (as of last test)
+## 9. Verified behavior
 
-From this host:
+Re-run these after changing `.env`, networking, or engine settings:
 
+```bash
+docker compose --project-directory searxng -f searxng/docker-compose.yml ps
+curl "http://127.0.0.1:8080/healthz"
+curl "http://127.0.0.1:8080/search?q=ping&format=json"
 ```
-127.0.0.1:8080      HTTP 200  ~0.75s
-192.168.1.64:8080   HTTP 200  ~0.72s   (LAN)
-100.72.60.91:8080   HTTP 200  ~0.78s   (Tailscale)
-```
 
-Sample query `q=transformer+attention&categories=science` returned 20 results from arxiv + semantic scholar with 0 unresponsive engines.
+Last verified on this PC, 2026-06-23 America/Vancouver:
 
-Sample query `q=anthropic+claude` returned 19 results from bing/wikipedia/google with brave transiently suspended (recovers automatically in ~180s).
+- `core` was healthy and bound to `127.0.0.1:8080`; `valkey` was up on the Docker network.
+- `/healthz` returned `HTTP 200`.
+- `/search?q=Python%20programming%20language&categories=general&format=json` returned `HTTP 200` with results.
+- `brave` may appear in `unresponsive_engines` when it rate-limits this IP; results still return from the remaining engines.
+- Empty JSON searches returned `HTTP 400` with `{"error": "No query"}`.
+
+Do not keep hard-coded LAN or Tailscale IPs here unless they were verified on the current network.
