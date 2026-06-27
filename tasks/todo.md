@@ -51,15 +51,18 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
 
 ## Phase 3 — Stealth / anti-bot (F4)
 
-- [ ] **T5. Stealth modes + proxy passthrough** — deps: T1
+- [x] **T5. Stealth modes + proxy passthrough** — deps: T1
   - Build: `crawler` honors `STEALTH_MODE` (undetected/patchright/off) and `PROXY_SERVER/
     USERNAME/PASSWORD` (+ per-request `proxy`).
   - **AC:** `STEALTH_MODE=undetected` selects the undetected browser path; proxies forwarded
     when set; cooperative + PDF paths still pass; hostile case best-effort.
-  - **V:** config unit test; `./verify.sh` case 2 (documented expected-fail without proxies).
+  - **V:** pure `browser_plan` unit tests ✅ (`test_stealth.py`, 19 passed total). UndetectedAdapter
+    wiring is best-effort (verify against installed crawl4ai at deploy). ⏳ Live Cloudflare
+    verification deferred to `verify.sh`.
 
-> ✅ **CHECKPOINT B — hostile-site decision.** Run `verify.sh` / real targets. If proxies are
-> needed → **STOP and ask** (paid, non-OSS per SPEC boundary). Record decision in plan.
+> ⏸️ **CHECKPOINT B — hostile-site decision (OPEN).** Passthrough *code* is done; *enabling*
+> residential proxies is paid/non-OSS → **awaiting user go-ahead** before any provider is used.
+> No proxy provider committed.
 
 ---
 

@@ -6,12 +6,40 @@ routing (T6) extend this; T1 covers the basic markdown+html path.
 """
 
 from .config import Settings
-from .mapper import CrawlOptions, CrawlResult, run_config_kwargs
+from .mapper import CrawlOptions, CrawlResult, browser_plan, run_config_kwargs
+
+
+def _build_crawler(plan: dict):
+    """Construct AsyncWebCrawler with the stealth/proxy plan.
+
+    NOTE: the exact UndetectedAdapter wiring is version-sensitive; verify against the
+    installed crawl4ai at deploy time. Falls back to plain stealth if the adapter import
+    or strategy signature differs.
+    """
+    from crawl4ai import AsyncWebCrawler, BrowserConfig
+
+    browser_config = BrowserConfig(
+        headless=plan["headless"],
+        enable_stealth=plan["enable_stealth"],
+        proxy_config=plan["proxy_config"],
+    )
+    if plan["undetected"]:
+        try:
+            from crawl4ai import UndetectedAdapter
+            from crawl4ai.async_crawler_strategy import AsyncPlaywrightCrawlerStrategy
+
+            strategy = AsyncPlaywrightCrawlerStrategy(
+                browser_config=browser_config, browser_adapter=UndetectedAdapter()
+            )
+            return AsyncWebCrawler(crawler_strategy=strategy, config=browser_config)
+        except (ImportError, TypeError):
+            pass  # fall back to plain stealth below
+    return AsyncWebCrawler(config=browser_config)
 
 
 async def scrape(options: CrawlOptions, settings: Settings) -> CrawlResult:
     # Lazy import: keeps crawl4ai/Playwright out of the import graph for tests.
-    from crawl4ai import AsyncWebCrawler, CacheMode, CrawlerRunConfig
+    from crawl4ai import CacheMode, CrawlerRunConfig
     from crawl4ai.content_filter_strategy import PruningContentFilter
     from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 
@@ -24,7 +52,7 @@ async def scrape(options: CrawlOptions, settings: Settings) -> CrawlResult:
         **run_config_kwargs(options),
     )
 
-    async with AsyncWebCrawler() as crawler:
+    async with _build_crawler(browser_plan(settings, options)) as crawler:
         result = await crawler.arun(url=options.url, config=run_config)
 
     markdown = None

@@ -6,6 +6,7 @@ Kept free of any crawl4ai import so it is trivially unit-testable (no browser, n
 
 from dataclasses import dataclass, field
 
+from .config import Settings
 from .schema import ScrapeData, ScrapeMetadata, ScrapeRequest, ScrapeResponse
 
 
@@ -67,6 +68,33 @@ def to_crawl_options(req: ScrapeRequest) -> CrawlOptions:
         page_timeout_ms=req.timeout,
         proxy=req.proxy,
     )
+
+
+def browser_plan(settings: Settings, options: CrawlOptions) -> dict:
+    """Pure: derive the stealth/proxy intent for Crawl4AI's BrowserConfig.
+
+    - stealth_mode `off` → no stealth; `stealth` → fingerprint patching; `undetected` →
+      strongest tier (CDP-leak patches), which crawler.py realizes via UndetectedAdapter.
+    - A per-request `proxy` overrides the configured `PROXY_*`. Proxies are paid/non-OSS and
+      stay opt-in (Checkpoint B) — this only forwards whatever is configured.
+    """
+    mode = settings.stealth_mode
+    plan: dict = {
+        "headless": True,
+        "enable_stealth": mode in ("stealth", "undetected"),
+        "undetected": mode == "undetected",
+        "proxy_config": None,
+    }
+    if options.proxy:
+        plan["proxy_config"] = {"server": options.proxy}
+    elif settings.proxy_server:
+        proxy_config = {"server": settings.proxy_server}
+        if settings.proxy_username:
+            proxy_config["username"] = settings.proxy_username
+        if settings.proxy_password:
+            proxy_config["password"] = settings.proxy_password
+        plan["proxy_config"] = proxy_config
+    return plan
 
 
 def to_response(req: ScrapeRequest, result: CrawlResult) -> ScrapeResponse:
