@@ -82,3 +82,37 @@ def test_html_uses_scraper_result() -> None:
         scrape_or_convert(ScrapeRequest(url="https://x.test/a"), _settings(), _fake_scraper(good))
     )
     assert res.markdown == "# Page"
+
+
+def test_extensionless_pdf_url_falls_back_via_content_type() -> None:
+    # arxiv-style URL: no .pdf extension -> classified html; crawler returns blocked/empty.
+    failed = CrawlResult(
+        success=False, status_code=0, url="https://arxiv.test/pdf/123", error="blocked"
+    )
+    scraper = _fake_scraper(failed)
+    with respx.mock:
+        respx.head("https://arxiv.test/pdf/123").mock(
+            return_value=Response(200, headers={"content-type": "application/pdf"})
+        )
+        respx.post(f"{DOCLING}/v1/convert/source").mock(
+            return_value=Response(200, json={"document": {"md_content": "# Paper"}})
+        )
+        res = asyncio.run(
+            scrape_or_convert(ScrapeRequest(url="https://arxiv.test/pdf/123"), _settings(), scraper)
+        )
+    assert res.markdown == "# Paper"
+
+
+def test_html_failure_with_html_content_type_returns_original() -> None:
+    # A genuine HTML failure (content-type text/html) must NOT be routed to Docling.
+    failed = CrawlResult(success=False, status_code=500, url="https://x.test/a", error="boom")
+    scraper = _fake_scraper(failed)
+    with respx.mock:
+        respx.head("https://x.test/a").mock(
+            return_value=Response(200, headers={"content-type": "text/html"})
+        )
+        res = asyncio.run(
+            scrape_or_convert(ScrapeRequest(url="https://x.test/a"), _settings(), scraper)
+        )
+    assert res.success is False
+    assert res.error == "boom"

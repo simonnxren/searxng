@@ -43,6 +43,16 @@ def document_kind(url: str, content_type: str | None = None) -> str:
     return "html"
 
 
+async def _head_content_type(url: str) -> str | None:
+    """Best-effort Content-Type via a HEAD request (follows redirects). None on any error."""
+    try:
+        async with httpx.AsyncClient(timeout=15, follow_redirects=True) as client:
+            resp = await client.head(url)
+        return resp.headers.get("content-type")
+    except Exception:
+        return None
+
+
 async def convert_via_docling(url: str, docling_url: str) -> CrawlResult:
     """Convert a document URL to Markdown via docling-serve.
 
@@ -84,4 +94,12 @@ async def scrape_or_convert(
     # Born-digital PDF works in Crawl4AI; scanned PDFs yield no text -> Docling fallback.
     if kind == "pdf" and not (result.success and result.markdown):
         return await convert_via_docling(req.url, settings.docling_url)
+
+    # Extension didn't reveal a document, but the crawl came back empty/failed — the URL may
+    # still be a PDF/office doc (e.g. arxiv.org/pdf/<id>). Probe Content-Type and re-route.
+    if kind == "html" and not (result.success and result.markdown):
+        ct_kind = document_kind(req.url, content_type=await _head_content_type(req.url))
+        if ct_kind in ("pdf", "office"):
+            return await convert_via_docling(req.url, settings.docling_url)
+
     return result
