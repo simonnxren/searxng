@@ -56,10 +56,10 @@ async def _head_content_type(url: str) -> str | None:
 async def convert_via_docling(url: str, docling_url: str) -> CrawlResult:
     """Convert a document URL to Markdown via docling-serve.
 
-    NOTE: confirm the request/response schema against the installed docling-serve at deploy;
-    response parsing is tolerant of a few likely field names.
+    Request/response verified against docling-serve-cpu (ConvertSourcesRequest ->
+    sources[kind=http]; response document.md_content); parsing stays tolerant of alternates.
     """
-    payload = {"http_sources": [{"url": url}], "options": {"to_formats": ["md"]}}
+    payload = {"sources": [{"kind": "http", "url": url}], "options": {"to_formats": ["md"]}}
     async with httpx.AsyncClient(timeout=120) as client:
         resp = await client.post(f"{docling_url}/v1/convert/source", json=payload)
     if resp.status_code != 200:

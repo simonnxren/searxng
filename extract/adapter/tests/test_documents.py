@@ -32,11 +32,17 @@ def test_document_kind_html_default() -> None:
 
 
 def test_convert_via_docling_parses_markdown() -> None:
+    import json
+
     with respx.mock:
-        respx.post(f"{DOCLING}/v1/convert/source").mock(
+        route = respx.post(f"{DOCLING}/v1/convert/source").mock(
             return_value=Response(200, json={"document": {"md_content": "# Doc"}})
         )
         result = asyncio.run(convert_via_docling("https://x.test/f.docx", DOCLING))
+    # Request must match docling-serve's ConvertSourcesRequest (verified against real Docling).
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["sources"][0] == {"kind": "http", "url": "https://x.test/f.docx"}
+    assert sent["options"]["to_formats"] == ["md"]
     assert result.success is True
     assert result.markdown == "# Doc"
     assert result.url == "https://x.test/f.docx"
