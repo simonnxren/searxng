@@ -6,7 +6,8 @@ from fastapi import Depends, FastAPI
 
 from . import crawler
 from .config import Settings, get_settings
-from .mapper import CrawlOptions, CrawlResult, to_crawl_options, to_response
+from .documents import scrape_or_convert
+from .mapper import CrawlOptions, CrawlResult, to_response
 from .schema import ScrapeRequest, ScrapeResponse
 
 app = FastAPI(title="web-extract-adapter", version="0.1.0")
@@ -30,9 +31,8 @@ async def scrape_endpoint(
     settings: Settings = Depends(get_settings),
     scrape: Scraper = Depends(get_scraper),
 ) -> ScrapeResponse:
-    options = to_crawl_options(req)
     try:
-        result = await scrape(options, settings)
+        result = await scrape_or_convert(req, settings, scrape)
     except Exception as exc:  # never leak a stack trace; return the Firecrawl error shape
         return ScrapeResponse(success=False, error=str(exc))
     return to_response(req, result)

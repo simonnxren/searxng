@@ -68,15 +68,15 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
 
 ## Phase 4 — Documents (F5)
 
-- [ ] **T6. PDF + office/scanned routing via Docling** — deps: T1
+- [x] **T6. PDF + office/scanned routing via Docling** — deps: T1
   - Build: `app/documents.py` — detect content-type/extension; born-digital PDF → Crawl4AI;
     office (DOCX/XLSX/PPTX/ODT/RTF) + scanned PDF → Docling `POST /v1/convert/source`
     (`to_formats=["md"]`); wrap into `/v2/scrape` shape; empty-PDF → Docling fallback. Wire into
     `main`.
   - **AC:** born-digital PDF → markdown via Crawl4AI; DOCX/scanned → Docling markdown; correct
     routing decision per input.
-  - **V:** `pytest test_documents.py` (Docling mocked with `respx`); `./verify.sh` case 3 (PDF)
-    + case 4 (doc, Docling sidecar up).
+  - **V:** `pytest test_documents.py` (Docling mocked with `respx`) ✅ (26 passed total).
+    ⏳ Live `verify.sh` case 3 (PDF) + case 4 (doc, Docling up); confirm Docling wire schema at deploy.
 
 ---
 
