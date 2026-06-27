@@ -9,7 +9,7 @@
 # Health:          GET  http://127.0.0.1:5001/health
 #
 # This service is OPTIONAL for the MVP. Add a content-type router in front of Firecrawl
-# (out of MVP scope) only when a scanned PDF comes back empty. See SETUP.md.
+# (out of MVP scope) only when a scanned PDF comes back empty. See ../SPEC.md.
 
 name: docling-sidecar
 

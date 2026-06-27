@@ -1,0 +1,112 @@
+# Task List — Hermes Web-Extract Backend (Crawl4AI adapter)
+
+> Plan: [plan.md](plan.md) · Spec: [../SPEC.md](../SPEC.md) · Status: **awaiting review**
+> Vertical slices — each task is one complete path. Do in order; respect checkpoints.
+
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance criteria · **V** = verification
+
+---
+
+## Phase 1 — Walking skeleton (F1 happy path, F2, F6)
+
+- [ ] **T1. Scaffold + happy-path `/v2/scrape`** — deps: none
+  - Build: `extract/adapter/pyproject.toml` (fastapi, uvicorn, crawl4ai [pinned], pydantic v2,
+    pydantic-settings, httpx; dev: pytest, ruff, pyright, respx); `app/config.py` (settings);
+    `app/schema.py` (Firecrawl request/response models); `app/mapper.py` (minimal url+formats →
+    Crawl4AI run config; `result.markdown` → `data.markdown`); `app/crawler.py` (AsyncWebCrawler
+    basic); `app/main.py` (`POST /v2/scrape`, `GET /health`).
+  - **AC:** `POST /v2/scrape {"url":"https://example.com","formats":["markdown"]}` → `200`
+    `{success:true, data:{markdown:<non-empty>, metadata:{sourceURL, statusCode:200}}}`;
+    `GET /health` → 200.
+  - **V:** `pytest` (mapper unit + `test_contract.py`) green; `uvicorn` local + `curl`;
+    `./verify.sh` case 1 (cooperative) passes.
+
+- [ ] **T2. Firecrawl SDK contract check** — deps: T1
+  - **AC:** Firecrawl Python SDK `client.scrape(url, formats=['markdown'])` against
+    `http://127.0.0.1:3002` returns markdown **keyless**; response fields match what the SDK
+    expects (success/data/markdown/metadata).
+  - **V:** short SDK smoke script; document any field gaps and fix in `mapper`/`schema`.
+
+> ✅ **CHECKPOINT A — contract proven.** T1+T2 green before any further work.
+
+---
+
+## Phase 2 — Options + HTML + JS (F1 full, F3)
+
+- [ ] **T3. Full request-option mapping** — deps: T1
+  - Build: extend `mapper` for `onlyMainContent` (PruningContentFilter/Fit Markdown),
+    `includeTags`/`excludeTags`, `waitFor`, `timeout`; add `html` format (`cleaned_html` →
+    `data.html`); enrich `metadata` (title).
+  - **AC:** each option produces the corresponding Crawl4AI config; `formats:["markdown","html"]`
+    returns both; `metadata.title` populated.
+  - **V:** `pytest` mapping cases (one per option), all pure-function tests.
+
+- [ ] **T4. JS / SPA rendering** — deps: T1
+  - **AC:** a JS-heavy page (client-rendered) returns non-empty markdown; `waitFor` honored.
+  - **V:** manual scrape of a known SPA; assert markdown length > 0.
+
+---
+
+## Phase 3 — Stealth / anti-bot (F4)
+
+- [ ] **T5. Stealth modes + proxy passthrough** — deps: T1
+  - Build: `crawler` honors `STEALTH_MODE` (undetected/patchright/off) and `PROXY_SERVER/
+    USERNAME/PASSWORD` (+ per-request `proxy`).
+  - **AC:** `STEALTH_MODE=undetected` selects the undetected browser path; proxies forwarded
+    when set; cooperative + PDF paths still pass; hostile case best-effort.
+  - **V:** config unit test; `./verify.sh` case 2 (documented expected-fail without proxies).
+
+> ✅ **CHECKPOINT B — hostile-site decision.** Run `verify.sh` / real targets. If proxies are
+> needed → **STOP and ask** (paid, non-OSS per SPEC boundary). Record decision in plan.
+
+---
+
+## Phase 4 — Documents (F5)
+
+- [ ] **T6. PDF + office/scanned routing via Docling** — deps: T1
+  - Build: `app/documents.py` — detect content-type/extension; born-digital PDF → Crawl4AI;
+    office (DOCX/XLSX/PPTX/ODT/RTF) + scanned PDF → Docling `POST /v1/convert/source`
+    (`to_formats=["md"]`); wrap into `/v2/scrape` shape; empty-PDF → Docling fallback. Wire into
+    `main`.
+  - **AC:** born-digital PDF → markdown via Crawl4AI; DOCX/scanned → Docling markdown; correct
+    routing decision per input.
+  - **V:** `pytest test_documents.py` (Docling mocked with `respx`); `./verify.sh` case 3 (PDF)
+    + case 4 (doc, Docling sidecar up).
+
+---
+
+## Phase 5 — Resilience + cache (F7)
+
+- [ ] **T7. Optional Valkey cache + error shape** — deps: T1
+  - Build: `app/cache.py` (reuse `searxng-valkey`, separate logical DB, `CACHE_ENABLED` gate,
+    graceful disable if unavailable); Firecrawl-shaped errors `{success:false, error}`;
+    timeouts; no stack-trace leakage.
+  - **AC:** cache hit returns identical payload; Valkey-down → service still works (cache off);
+    failures return Firecrawl-shaped error with sane status; no internal traces in responses.
+  - **V:** `pytest` (cache + error cases, Valkey mocked); manual cache-hit timing.
+
+---
+
+## Phase 6 — Packaging & integration (F8, F6 full)
+
+- [ ] **T8. Dockerfile + compose** — deps: T1–T7
+  - Build: `extract/adapter/Dockerfile` (python:3.12-slim + Crawl4AI + Playwright browsers +
+    patchright); `extract/docker-compose.yml` (adapter + docling; join SearXNG network for
+    Valkey; `127.0.0.1` binds); finalize `.env.example`.
+  - **AC:** `docker compose up -d` brings up adapter (:3002) + docling (:5001); `/health` 200.
+  - **V:** compose up; `curl` health; logs clean.
+
+- [ ] **T9. End-to-end verify + Hermes wiring** — deps: T8
+  - **AC:** `./verify.sh` 4-case green (hostile per Checkpoint B); Hermes with
+    `extract_backend: firecrawl` + `FIRECRAWL_API_URL=127.0.0.1:3002` performs a real
+    `web_extract`; `ruff`+`pyright`+`pytest` clean; `README` final.
+  - **V:** `verify.sh`; Hermes run against a live page; lint/type/test gates.
+
+> ✅ **CHECKPOINT C — ship gate.** All F1–F8 met → commit to `feat/web-extract-backend`.
+
+---
+
+## Notes
+- Keep all Crawl4AI calls isolated in `crawler.py`; keep `mapper.py` pure.
+- All binds `127.0.0.1`; secrets only in `.env` (gitignored).
+- Paid proxies and any non-OSS dep require an explicit ask (SPEC §6).

@@ -1,101 +1,79 @@
-# Hermes Web-Extract Backend — Self-Hosted Firecrawl + Stealth + Docling
+# Hermes Web-Extract Backend — Crawl4AI adapter (fully OSS)
 
 > Idea-refine one-pager · Date: 2026-06-26
-> Provenance: two multi-agent research workflows (89 OSS projects license-verified;
-> 5 engine tracks deep-dived + adversarially verified; high-effort judge ranking).
-> Supersedes an earlier PullMD-based draft (since removed) — PullMD never appeared in,
-> nor survived, the verified dataset.
+> Provenance: three multi-agent research workflows (89 OSS projects license-verified;
+> 5 engine tracks deep-dived + adversarially verified; a dedicated open-core audit).
+> **Authoritative design now lives in [`../../SPEC.md`](../../SPEC.md)** — this page is the
+> decision narrative.
 
 ## Problem Statement
 
-How might we self-host a **fully-OSS** `web_extract` backend that returns LLM-ready
+How might we self-host a **genuinely-OSS** `web_extract` backend that returns LLM-ready
 Markdown for **all page types** (articles, forums, products, listings) **plus PDFs/office
-docs**, survives **JS-heavy and bot-protected** sites, and plugs into **Hermes** with the
-least integration friction — using a best-in-class **ready-made engine, not a from-scratch
-build**?
+docs**, survives **JS-heavy and bot-protected** sites, and plugs into **Hermes** with the least
+integration friction — using a best-in-class **ready-made engine, not a from-scratch build**?
 
 ## Recommended Direction
 
-Deploy **full self-hosted Firecrawl** (AGPL-3.0 core; fine for personal/internal) as the
-engine, and close its one real gap (anti-bot) with two bolt-ons it is architected to
-accept:
+Deploy **Crawl4AI** (Apache-2.0) as the engine, fronted by a thin **FastAPI adapter** (owned
+code) that exposes Firecrawl's `/v2/scrape` contract — so Hermes needs no changes. The adapter
+**embeds the Crawl4AI library** (`AsyncWebCrawler`) rather than calling its Docker REST server,
+which unlocks Crawl4AI's strongest stealth tier (its REST surface omits it, #1452). Anti-bot =
+patchright/UndetectedAdapter + optional residential proxies. Documents = a **Docling** sidecar
+(MIT) for office docs + scanned PDFs (born-digital PDFs are parsed by Crawl4AI).
 
-1. **Swap the render microservice's `playwright` dependency for `patchright`** (Apache-2.0,
-   a true Playwright API drop-in — one import change, no API/Hermes changes), ideally with
-   `channel=chrome` + xvfb for best evasion.
-2. **Feed rotating residential proxies** via Firecrawl's native `PROXY_*` env vars.
+**Why Crawl4AI, not Firecrawl?** Firecrawl initially ranked #1 — *contingent on it being fully
+OSS*. A dedicated audit disproved that: Firecrawl is **open-core**. Its self-host code is
+AGPL-3.0, but the anti-bot "Fire-engine" layer is **proprietary and withheld** from self-host
+(confirmed in Firecrawl's own `SELF_HOST.md` and by a co-founder in issue #468). For a "best
+hostile-site **AND** fully-OSS" requirement that fails on both counts simultaneously — the OSS
+build is exactly the build that lacks anti-bot. That disqualifies it; Crawl4AI (genuinely
+permissive, nothing withheld) becomes the pick.
 
-Add a **Docling** sidecar (MIT, `docling-serve-cpu`) **only** for scanned/image PDFs;
-born-digital PDFs and DOCX/XLSX/PPTX/ODT/RTF are parsed **locally by Firecrawl itself** —
-a format-coverage edge no rival engine has.
+**Ranking (re-decided after the open-core finding):**
 
-**Why Firecrawl wins:** it is the *only* candidate that natively serves `POST /v2/scrape`,
-giving **literal zero-adapter** Hermes integration (set `FIRECRAWL_API_URL` and done). The
-decisive insight from the research: **every** self-hosted OSS engine fails hostile sites
-out of the box, so anti-bot is a universal bolt-on, **not** a differentiator — the real
-question is *which engine accepts the stealth fix most cleanly and integrates for free*.
-Firecrawl's render path is a swappable microservice (`PLAYWRIGHT_MICROSERVICE_URL` →
-`apps/playwright-service-ts`); every rival pays the anti-bot tax **and** a custom-shim tax.
-
-**Ranking (for this profile):**
-
-| # | Approach | Score | One-line |
+| # | Approach | License | Verdict |
 |---|---|---|---|
-| **1** | **Firecrawl + patchright + Docling** | **8.5** | Native `/v2/scrape` (zero adapter); only one with built-in office-doc parsing; stealth drops in via 1-import swap. |
-| 2 | Crawl4AI + shim + stealth + Docling | 6.0 | Apache-2.0 (no AGPL), but strongest anti-bot is SDK-only (not on Docker REST, #1452); 2nd-best extraction; needs shim + office converter. |
-| 3 | Scrapling + shim + Trafilatura | 5.0 | Best raw hostile-fetch, but parser-grade extraction, no PDF/office, not Firecrawl-native. |
-| 4 | steel-browser + shim | 4.5 | Clean article extraction, easy deploy — article-centric, no CAPTCHA. |
-| 5 | Lightweight (fastCRW/jina-reader/…) | 3.0 | Easiest drop-in; every member fails the hostile-site axis. Clean-page tier only. |
-
-Choose the Apache-2.0 runner-up (**Crawl4AI + shim**) *only* if avoiding AGPL becomes a
-hard requirement (e.g. the project later turns commercial / network-served).
+| **1** | **Crawl4AI + FastAPI `/v2` adapter + patchright + Docling** | Apache-2.0 | Genuinely OSS, nothing withheld; markdown without LLM; full stealth tier when embedded. Costs a thin adapter + office-doc sidecar. |
+| ~~D/Q~~ | ~~Firecrawl + patchright + Docling~~ | AGPL (open-core) | **Disqualified** — anti-bot is proprietary/withheld from self-host; fails the fully-OSS + hostile-site bar. |
+| 3 | Permissive assembled (Crawlee / Playwright+patchright+curl_cffi) | Apache/MIT/BSD | Maximum openness + first-class OSS anti-bot, but most assembly; no turnkey URL→markdown server. |
+| 4 | Lightweight (jina-reader / fastCRW / …) | varies | Easiest drop-in; all fail the hostile-site axis. Clean-page tier only. |
 
 ## Key Assumptions to Validate
 
-- [ ] **patchright + residential proxies actually clears *your* target hostile sites** —
-      test against a real Cloudflare/DataDome page before committing to a proxy budget.
-      (patchright alone, no proxies, still fails IP-reputation and the hardest WAFs.)
-- [ ] **Host is really ≥8 GB under load** — 4 GB is the OOM-prone floor for
-      api+playwright+redis+rabbitmq+postgres. Load-test a crawl; bump RAM or cap
-      `BROWSER_POOL_SIZE=1-2` / concurrency `2-3`.
-- [ ] **Hermes' Firecrawl SDK talks to the self-host keyless / at wire-parity** —
-      smoke-test `client.scrape(url, formats=['markdown','html'])` against `:3002`.
-- [ ] **Docling CPU OCR (~13 s/page EasyOCR) latency is acceptable** for scanned PDFs —
-      keep OCR auto/optional so born-digital docs stay on Firecrawl's fast local path.
+- [ ] **Crawl4AI's embedded stealth (UndetectedAdapter/patchright) + proxies clears *your*
+      target hostile sites** — test against a real Cloudflare/DataDome page. (Crawl4AI default
+      config passed ~72% of anti-bot URLs in one benchmark; proxies close the rest.)
+- [ ] **The Firecrawl `/v2/scrape` adapter maps cleanly to Crawl4AI** — `fit_markdown` →
+      `data.markdown`, `cleaned_html` → `data.html`, title/url/status → `metadata`. Contract test.
+- [ ] **Hermes' Firecrawl SDK talks to the adapter keyless** — smoke-test
+      `client.scrape(url, formats=['markdown','html'])` against `:3002`.
+- [ ] **Docling handles the office/scanned docs you actually hit**, at acceptable CPU latency.
 
 ## MVP Scope
 
-**IN:** `docker compose up` Firecrawl (api:3002, playwright-service:3000, redis, rabbitmq,
-postgres) with the **patchright swap** baked into `apps/playwright-service-ts`; point Hermes
-(`extract_backend: firecrawl`, `FIRECRAWL_API_URL=127.0.0.1:3002`) and reuse the existing
-SearXNG for `/search`. **Verify 4 cases:** cooperative page, Cloudflare page, born-digital
-PDF, scanned PDF.
+**IN:** the FastAPI adapter (`POST /v2/scrape`) embedding Crawl4AI with stealth on; Docling
+sidecar; point Hermes (`extract_backend: firecrawl`, `FIRECRAWL_API_URL=127.0.0.1:3002`) and
+reuse SearXNG for `/search`. **Verify 4 cases:** cooperative page, Cloudflare page, born-digital
+PDF, office/scanned doc.
 
-**OUT (until the MVP proves out):**
-- Residential proxies — add only if the Cloudflare smoke-test fails.
-- Docling sidecar — add only when a scanned PDF returns empty.
-- `nodriver`/`zendriver` escalation sidecar — for Akamai/DataDome/Turnstile-hard targets.
-- LLM-based `json`/`extract` formats (need an `OPENAI_API_KEY` or local Ollama).
+**OUT (until MVP proves out):** residential proxies (add only if the Cloudflare case fails);
+`nodriver`/`zendriver` escalation sidecar; LLM-based `json`/`extract` formats; crawl/map endpoints.
 
 ## Not Doing (and Why)
 
-- **Build-from-scratch Trafilatura microservice** — explicitly rejected; Firecrawl gives a
-  native API + office-doc parsing out of the box that a hand-built service wouldn't.
-- **Crawl4AI as the base** — only edge is non-AGPL; costs a shim, an office-doc converter,
-  and its best anti-bot tier isn't even exposed on the Docker REST surface you'd deploy (#1452).
+- **Firecrawl** — open-core; its withheld anti-bot is exactly our top requirement. Rejected on principle and on capability.
+- **Build the extractor from scratch** — Crawl4AI does fetch/JS/markdown/stealth; we own only the thin adapter.
 - **Lightweight servers / jina-reader** — fail the hostile-site axis; clean-page tier only.
-- **Chasing 100% Cloudflare bypass / a CAPTCHA-solver subscription on day one** —
-  diminishing returns; start with patchright+proxies, escalate only for sites that block.
+- **Chase 100% Cloudflare bypass / a CAPTCHA-solver subscription on day one** — diminishing returns; start with stealth+proxies, escalate only for sites that block.
 
 ## Open Questions
 
-- Which **residential-proxy provider/budget**? (This is the only non-OSS, paid dependency —
-  "fully OSS software" and "beat Cloudflare" are in mild tension; the *software* stays
-  100% OSS, the *capability* may need paid IPs.)
-- How hostile are the real targets, really? If most aren't WAF-hard, skip proxies and stay
-  100% free.
+- Which **residential-proxy provider/budget**? (The only non-OSS, paid dependency — the
+  *software* stays 100% OSS, the *capability* against the hardest WAFs may need paid IPs.)
+- How hostile are the real targets, really? If most aren't WAF-hard, skip proxies and stay 100% free.
 - 4 GB host now, or provision 8 GB up front?
 
 ## Implementation
 
-Scaffolded under [`extract/`](../../extract/) — see [extract/SETUP.md](../../extract/SETUP.md).
+Design & boundaries: [`../../SPEC.md`](../../SPEC.md). Scaffold & config: [`../../extract/`](../../extract/).

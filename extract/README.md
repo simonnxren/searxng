@@ -1,19 +1,31 @@
-# Web Extract Backend (Firecrawl + patchright + Docling)
+# Web Extract Backend (Crawl4AI adapter)
 
-This directory wires a **self-hosted, fully-OSS `web_extract` backend** for Hermes Agent,
-alongside the SearXNG search backend in [`../searxng/`](../searxng/).
+A self-hostable, **genuinely-OSS** `web_extract` backend for Hermes Agent, running alongside
+the SearXNG search backend in [`../searxng/`](../searxng/).
 
-- **Engine:** self-hosted [Firecrawl](https://github.com/firecrawl/firecrawl) (AGPL-3.0) —
-  natively speaks Hermes' Firecrawl `/v2/scrape` API, so **no adapter** is needed.
-- **Stealth:** [patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) (Apache-2.0),
-  a drop-in for Playwright, swapped into Firecrawl's render microservice to handle
-  bot-protected sites. Pair with residential proxies for hardened WAFs.
-- **Documents:** [Docling](https://github.com/docling-project/docling) (MIT) as a CPU
-  sidecar for **scanned/image PDFs** only — Firecrawl parses born-digital PDFs and Office
-  docs (DOCX/XLSX/PPTX/ODT/RTF) locally.
+- **Engine:** [Crawl4AI](https://github.com/unclecode/crawl4ai) (**Apache-2.0** — genuinely
+  permissive, no open-core moat). Does fetch, JS rendering, content→Markdown (Fit Markdown,
+  no LLM), and stealth.
+- **Adapter (owned code):** a thin FastAPI service that exposes the Firecrawl `/v2/scrape`
+  contract and fulfills it by **embedding the Crawl4AI library** (`AsyncWebCrawler`) — not its
+  Docker REST server, so we reach Crawl4AI's strongest stealth tier (its REST surface omits
+  it, [#1452](https://github.com/unclecode/crawl4ai/issues/1452)).
+- **Documents:** [Docling](https://github.com/docling-project/docling) (MIT) sidecar for
+  **office docs (DOCX/XLSX/PPTX/ODT/RTF) and scanned PDFs** — the formats Crawl4AI can't parse.
+- **Anti-bot:** patchright/UndetectedAdapter (OSS) + optional residential proxies (paid; only
+  if a target actually blocks).
 
-The rationale and trade-offs live in the idea one-pager:
-[`../docs/ideas/hermes-web-extract-backend.md`](../docs/ideas/hermes-web-extract-backend.md).
+> **Status:** design is locked in [`../SPEC.md`](../SPEC.md); the adapter under `adapter/` is
+> **not yet implemented**. This directory currently holds the config, Docling sidecar, Hermes
+> wiring, and the verify harness.
+
+## Why not Firecrawl?
+
+Firecrawl was the initial pick but was verified to be **open-core**: its self-host code is
+AGPL-3.0, but the anti-bot "Fire-engine" layer is **proprietary and withheld** from self-host
+(confirmed in its own `SELF_HOST.md` and by a co-founder in issue #468). For a "best
+hostile-site **and** fully-OSS" requirement that fails on both counts at once. Crawl4AI is
+genuinely permissive with nothing withheld. Full rationale: [`../SPEC.md`](../SPEC.md).
 
 ## How it fits Hermes
 
@@ -21,58 +33,35 @@ The rationale and trade-offs live in the idea one-pager:
             Hermes Agent
    search_backend: searxng   extract_backend: firecrawl
         │ SEARXNG_URL              │ FIRECRAWL_API_URL
-        ▼ :8080                    ▼ :3002  (POST /v2/scrape — NATIVE, no adapter)
-   ../searxng/            ┌──────── Firecrawl (self-host) ────────┐
-   (existing)             │ api ─ playwright-service[patchright] ─ │
-                          │ redis ─ rabbitmq ─ postgres           │
-                          │ local PDF + Office parsing            │
-                          └───────────────┬───────────────────────┘
-                                          │ scanned/image PDF only
+        ▼ :8080                    ▼ :3002  (POST /v2/scrape — Firecrawl shape)
+   ../searxng/            ┌──── adapter (FastAPI, owned) ────┐
+   (existing)             │  embeds Crawl4AI AsyncWebCrawler  │
+                          │  patchright stealth + proxies     │
+                          └───────────────┬───────────────────┘
+                                          │ office / scanned docs
                                           ▼ :5001
                                   docling-serve-cpu (this dir)
 ```
 
-## Quick start
-
-Full steps are in [SETUP.md](SETUP.md). The short version:
-
-```bash
-# 1. Clone Firecrawl next to this repo and create its .env (see SETUP.md)
-# 2. Apply the patchright stealth swap inside the clone:
-./apply-patchright.sh /path/to/firecrawl
-# 3. Bring up Firecrawl (from its own directory):
-#    docker compose up -d
-# 4. (optional) Start the Docling sidecar for scanned PDFs:
-docker compose -f docker-compose.docling.yml up -d
-# 5. Point Hermes at it (see hermes-config.example.yaml + .env.example)
-# 6. Verify:
-./verify.sh
-```
+The adapter speaks Firecrawl's `/v2/scrape` so Hermes needs **no code changes** — only
+`FIRECRAWL_API_URL`. Crawl4AI itself is *not* Firecrawl-compatible; the adapter is the bridge.
 
 ## Files
 
-| File | Purpose |
-|---|---|
-| [SETUP.md](SETUP.md) | Step-by-step deployment, stealth, proxies, Hermes wiring, escalation |
-| [.env.example](.env.example) | Env vars to add to Firecrawl's `.env` + the Hermes-side vars |
-| [apply-patchright.sh](apply-patchright.sh) | Best-effort helper to swap `playwright` → `patchright` in a Firecrawl clone |
-| [docker-compose.docling.yml](docker-compose.docling.yml) | Standalone Docling CPU sidecar (runnable as-is) |
-| [hermes-config.example.yaml](hermes-config.example.yaml) | The `web:` block for Hermes `config.yaml` |
-| [verify.sh](verify.sh) | 4-case smoke test against the running backend |
+| File | Purpose | Status |
+|---|---|---|
+| [`../SPEC.md`](../SPEC.md) | Authoritative design, commands, structure, boundaries | ✅ |
+| [.env.example](.env.example) | Adapter + Hermes + Docling env | ✅ |
+| [docker-compose.docling.yml](docker-compose.docling.yml) | Docling CPU sidecar (runnable) | ✅ |
+| [hermes-config.example.yaml](hermes-config.example.yaml) | Hermes `web:` block | ✅ |
+| [verify.sh](verify.sh) | 4-case smoke test against the adapter | ✅ |
+| `adapter/` | FastAPI service over Crawl4AI | ⏳ to build |
 
-## Important caveats
+## Caveats
 
-- **Anti-bot is a bolt-on, not a built-in.** Firecrawl's self-hosted (AGPL) build omits the
-  cloud-only "Fire Engine"; out of the box it fails Cloudflare/DataDome. The patchright swap
-  + residential proxies are what actually deliver hostile-site capability. patchright alone
-  (no proxies) still loses on IP reputation and the hardest WAFs.
-- **"Fully OSS" vs paid proxies.** All *software* here is OSS (AGPL/Apache/MIT). But reliably
-  defeating hardened WAFs realistically needs **residential proxies** (a paid service) and
-  sometimes a CAPTCHA solver. The software stays free; the capability may not.
-- **RAM.** Firecrawl's stack wants ~8 GB. 4 GB is the practical floor — cap
-  `BROWSER_POOL_SIZE` and concurrency if you must run smaller.
-- **AGPL.** Fine for personal/internal self-host. If you ever offer this as a network
-  service to third parties, the copyleft obligation triggers — revisit then (the Apache-2.0
-  Crawl4AI runner-up avoids this).
-- **Local-only posture.** Keep all binds on `127.0.0.1`, matching the SearXNG setup. None of
-  these services should be exposed publicly without a reverse proxy + auth.
+- **Anti-bot is a bolt-on.** Crawl4AI's stealth handles fingerprinting; hardened WAFs also
+  need **residential proxies** — a *paid* service. The software stays 100% OSS; the
+  capability against the hardest sites may need paid IPs.
+- **No office docs in Crawl4AI** — that's what the Docling sidecar covers.
+- **Local-only posture.** Keep all binds on `127.0.0.1`, matching SearXNG. No public exposure
+  without a reverse proxy + auth.

@@ -8,7 +8,8 @@
 web:
   # Search via the existing SearXNG instance in ../searxng/ (search-only).
   search_backend: "searxng"
-  # Extract via the self-hosted Firecrawl in this directory (native /v2/scrape).
+  # Extract via the Crawl4AI adapter in this directory (speaks the Firecrawl /v2/scrape
+  # contract, so Hermes' "firecrawl" backend talks to it unchanged).
   extract_backend: "firecrawl"
 
 # Required environment (set in Hermes' environment, not in this YAML):
