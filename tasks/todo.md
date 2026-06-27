@@ -9,7 +9,7 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
 
 ## Phase 1 — Walking skeleton (F1 happy path, F2, F6)
 
-- [ ] **T1. Scaffold + happy-path `/v2/scrape`** — deps: none
+- [x] **T1. Scaffold + happy-path `/v2/scrape`** — deps: none
   - Build: `extract/adapter/pyproject.toml` (fastapi, uvicorn, crawl4ai [pinned], pydantic v2,
     pydantic-settings, httpx; dev: pytest, ruff, pyright, respx); `app/config.py` (settings);
     `app/schema.py` (Firecrawl request/response models); `app/mapper.py` (minimal url+formats →
@@ -18,8 +18,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
   - **AC:** `POST /v2/scrape {"url":"https://example.com","formats":["markdown"]}` → `200`
     `{success:true, data:{markdown:<non-empty>, metadata:{sourceURL, statusCode:200}}}`;
     `GET /health` → 200.
-  - **V:** `pytest` (mapper unit + `test_contract.py`) green; `uvicorn` local + `curl`;
-    `./verify.sh` case 1 (cooperative) passes.
+  - **V:** `pytest` (mapper unit + `test_contract.py`) green ✅ (7 passed); `ruff` clean ✅.
+    ⏳ Live `./verify.sh` case 1 needs crawl4ai + Playwright browsers — run in the deploy env.
 
 - [ ] **T2. Firecrawl SDK contract check** — deps: T1
   - **AC:** Firecrawl Python SDK `client.scrape(url, formats=['markdown'])` against

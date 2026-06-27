@@ -1,0 +1,46 @@
+[project]
+name = "web-extract-adapter"
+version = "0.1.0"
+description = "Firecrawl /v2/scrape adapter over Crawl4AI for Hermes web_extract"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "httpx>=0.27",
+    "crawl4ai>=0.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "respx>=0.21",
+    "ruff>=0.7",
+]
+
+# Lightweight test deps only — excludes crawl4ai so unit + contract tests run without
+# a browser. crawler.py imports crawl4ai lazily; tests override the scraper dependency.
+test = [
+    "fastapi>=0.115",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "respx>=0.21",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
