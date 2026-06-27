@@ -48,6 +48,25 @@ def test_scrape_contract_shape() -> None:
         app.dependency_overrides.clear()
 
 
+def test_scraper_exception_becomes_firecrawl_error() -> None:
+    def _raiser() -> Callable:
+        async def _scrape(options: CrawlOptions, settings: Settings) -> CrawlResult:
+            raise RuntimeError("boom")
+
+        return _scrape
+
+    app.dependency_overrides[get_scraper] = _raiser
+    try:
+        client = TestClient(app)
+        r = client.post("/v2/scrape", json={"url": "https://example.com"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["success"] is False
+        assert "boom" in body["error"]
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_scrape_error_returns_firecrawl_shape() -> None:
     failed = CrawlResult(success=False, status_code=0, url="https://x.example", error="blocked")
     app.dependency_overrides[get_scraper] = lambda: _fake_scraper(failed)

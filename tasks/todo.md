@@ -82,13 +82,14 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
 
 ## Phase 5 — Resilience + cache (F7)
 
-- [ ] **T7. Optional Valkey cache + error shape** — deps: T1
+- [x] **T7. Optional Valkey cache + error shape** — deps: T1
   - Build: `app/cache.py` (reuse `searxng-valkey`, separate logical DB, `CACHE_ENABLED` gate,
     graceful disable if unavailable); Firecrawl-shaped errors `{success:false, error}`;
     timeouts; no stack-trace leakage.
   - **AC:** cache hit returns identical payload; Valkey-down → service still works (cache off);
     failures return Firecrawl-shaped error with sane status; no internal traces in responses.
-  - **V:** `pytest` (cache + error cases, Valkey mocked); manual cache-hit timing.
+  - **V:** `pytest` (cache roundtrip/disabled/error + scraper-exception error shape) ✅ (31 passed).
+    Cache fails open (disabled or backend-down → miss, never an error). ⏳ Live cache-hit timing at deploy.
 
 ---
 

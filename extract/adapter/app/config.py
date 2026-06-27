@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     # Optional response cache (wired in T7).
     cache_enabled: bool = False
     valkey_url: str | None = None
+    cache_ttl: int = 3600
 
 
 @lru_cache
