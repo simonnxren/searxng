@@ -101,7 +101,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
     patchright) ✅; `extract/docker-compose.yml` (adapter + docling; optional SearXNG network for
     Valkey; `127.0.0.1` binds) ✅; added `redis` dep for the optional cache.
   - **AC:** `docker compose up -d` brings up adapter (:3002) + docling; `/health` 200.
-  - **V:** ⏳ `docker compose up` + `curl /health` — run on the deploy host (Docker not available here).
+  - **V:** ✅ Built the adapter image (3.19 GB) + ran the full stack; `/health` OK; scrape + PDF→Docling
+    (container-to-container) verified live. Added `.dockerignore` to keep the build context lean.
 
 - [~] **T9. End-to-end verify + Hermes wiring** — deps: T8 — *partially verified live*
   - **AC:** `verify.sh` cases green; Hermes performs a real `web_extract`.
@@ -110,7 +111,8 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
     PASS; ✅ default `STEALTH_MODE=undetected` works headless; ✅ **PDF path verified** — born-digital `.pdf`
     and extension-less `arxiv.org/pdf/…` both convert via Docling (content-type fallback fix).
     🐛 Fixed: `verify.sh` bash-3.2 array bug + Docling request schema (`sources[kind=http]`).
-    ⏳ Remaining: full `docker compose` (build the adapter image), Hermes app e2e, a real WAF site + proxies.
+    ✅ Full `docker compose` stack (built adapter image + docling) verified end-to-end.
+    ⏳ Remaining: Hermes app e2e, a real WAF site + proxies.
 
 > ✅ **CHECKPOINT C — ship gate.** All F1–F8 met → commit to `feat/web-extract-backend`.
 
