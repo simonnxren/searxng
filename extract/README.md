@@ -53,7 +53,7 @@ The adapter speaks Firecrawl's `/v2/scrape` so Hermes needs **no code changes** 
 |---|---|---|
 | [`../SPEC.md`](../SPEC.md) | Authoritative design, commands, structure, boundaries | ✅ |
 | [.env.example](.env.example) | Adapter + Hermes + Docling env | ✅ |
-| [docker-compose.docling.yml](docker-compose.docling.yml) | Docling CPU sidecar (runnable) | ✅ |
+| [docker-compose.yml](docker-compose.yml) | Adapter + Docling sidecar stack | ✅ |
 | [hermes-config.example.yaml](hermes-config.example.yaml) | Hermes `web:` block | ✅ |
 | [verify.sh](verify.sh) | 4-case smoke test against the adapter | ✅ |
 | [adapter/](adapter/) | FastAPI service over Crawl4AI (impl + tests) | ✅ |

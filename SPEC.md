@@ -65,7 +65,7 @@ Run from the service directory ([extract/](extract/)) unless noted.
 | `docker compose up -d` | Start the adapter (+ Docling sidecar). Reuses SearXNG's Valkey. |
 | `docker compose logs -f adapter` | Follow adapter logs. |
 | `docker compose build adapter` | Rebuild after code/dep changes. |
-| `docker compose -f docker-compose.docling.yml up -d` | Start Docling alone (dev). |
+| `docker compose up -d docling` | Start Docling alone (dev). |
 | `uv sync` (or `pip install -e ".[dev]"`) | Install adapter deps for local dev. |
 | `uvicorn app.main:app --reload --port 3002` | Run adapter locally (no Docker). |
 | `pytest` | Unit + contract tests. |
@@ -98,19 +98,17 @@ Run from the service directory ([extract/](extract/)) unless noted.
     │   │   └── test_documents.py   # routing logic (Docling mocked)
     │   ├── Dockerfile
     │   └── pyproject.toml
-    ├── docker-compose.yml          # adapter + docling; external Valkey from searxng
-    ├── docker-compose.docling.yml  # standalone Docling sidecar (kept from prior scaffold)
+    ├── docker-compose.yml          # adapter + docling sidecar; optional Valkey from searxng
     ├── .env.example                # adapter + Hermes + Docling env
     ├── hermes-config.example.yaml  # Hermes web: block (kept)
     ├── verify.sh                   # 4-case smoke (targets the adapter)
     └── README.md                   # overview → points here for the full design
 ```
 
-> Reconciliation done: the original Firecrawl scaffold has been realigned to Crawl4AI.
-> Removed `apply-patchright.sh` (a Firecrawl-source patcher) and the old `SETUP.md` (its
-> content is folded into this SPEC + `README.md`). Kept `docker-compose.docling.yml` and
-> `hermes-config.example.yaml`. Rewrote `README.md`, `.env.example`, and `verify.sh`. Still
-> to add: `adapter/` (the owned FastAPI service) and `extract/docker-compose.yml`.
+> Reconciliation done: the original Firecrawl scaffold was realigned to Crawl4AI. Removed
+> `apply-patchright.sh`, the old `SETUP.md`, and the standalone `docker-compose.docling.yml`
+> (Docling now lives in `docker-compose.yml`). Kept `hermes-config.example.yaml`. Added
+> `adapter/` (the FastAPI service) and `extract/docker-compose.yml`.
 
 ---
 

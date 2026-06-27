@@ -1,6 +1,7 @@
 # Web-extract backend: the Crawl4AI adapter + a Docling sidecar.
 #
-#   docker compose up -d          # build + run adapter (:3002) and docling (internal)
+#   docker compose up -d          # build + run adapter (:3002) and docling (:5001)
+#   docker compose up -d docling  # run only Docling (e.g. for local, non-Docker adapter dev)
 #
 # Hermes points at http://127.0.0.1:3002 (FIRECRAWL_API_URL). The adapter reaches Docling at
 # http://docling:5001 on the compose network. To enable the response cache, join the SearXNG
@@ -39,8 +40,10 @@ services:
       DOCLING_SERVE_ENABLE_UI: "false"
     volumes:
       - docling-models:/opt/app-root/src/.cache
-    expose:
-      - "5001"  # internal only; the adapter calls it as http://docling:5001
+    ports:
+      # Published on localhost for local (non-Docker) adapter dev; the adapter inside the
+      # compose network still reaches it as http://docling:5001.
+      - "127.0.0.1:5001:5001"
 
 # To enable caching, attach the external network created by ../searxng/docker-compose.yml.
 # Verify its real name with `docker network ls` (compose project "searxng" -> "searxng_default").
