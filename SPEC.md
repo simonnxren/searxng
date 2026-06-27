@@ -1,6 +1,7 @@
 # SPEC — Hermes Web-Extract Backend (Crawl4AI adapter)
 
-> Spec-driven-development artifact · 2026-06-26 · Status: **DRAFT — awaiting confirmation**
+> Spec-driven-development artifact · 2026-06-26 · Status: **Approved — v1 code complete**
+> (adapter implemented + unit-tested; live deploy/verify pending — see tasks/todo.md)
 > Idea source: [docs/ideas/hermes-web-extract-backend.md](docs/ideas/hermes-web-extract-backend.md)
 > Engine decision: **Crawl4AI (Apache-2.0)** — chosen over Firecrawl after verifying
 > Firecrawl is **open-core** (its anti-bot "Fire-engine" is proprietary and withheld from

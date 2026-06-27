@@ -15,9 +15,10 @@ the SearXNG search backend in [`../searxng/`](../searxng/).
 - **Anti-bot:** patchright/UndetectedAdapter (OSS) + optional residential proxies (paid; only
   if a target actually blocks).
 
-> **Status:** design is locked in [`../SPEC.md`](../SPEC.md); the adapter under `adapter/` is
-> **not yet implemented**. This directory currently holds the config, Docling sidecar, Hermes
-> wiring, and the verify harness.
+> **Status:** v1 code complete. The adapter ([adapter/](adapter/)) is implemented and unit-
+> tested (31 tests, `ruff` clean); design in [`../SPEC.md`](../SPEC.md). Remaining: the live
+> deploy + verification (`docker compose up`, `verify.sh`, Hermes end-to-end) — see
+> [Develop & deploy](#develop--deploy).
 
 ## Why not Firecrawl?
 
@@ -55,7 +56,28 @@ The adapter speaks Firecrawl's `/v2/scrape` so Hermes needs **no code changes** 
 | [docker-compose.docling.yml](docker-compose.docling.yml) | Docling CPU sidecar (runnable) | ✅ |
 | [hermes-config.example.yaml](hermes-config.example.yaml) | Hermes `web:` block | ✅ |
 | [verify.sh](verify.sh) | 4-case smoke test against the adapter | ✅ |
-| `adapter/` | FastAPI service over Crawl4AI | ⏳ to build |
+| [adapter/](adapter/) | FastAPI service over Crawl4AI (impl + tests) | ✅ |
+
+## Develop & deploy
+
+```bash
+# Dev: unit + contract tests (no browser needed — crawl4ai is lazy-imported)
+cd adapter && uv venv --python 3.12 .venv && . .venv/bin/activate
+uv pip install -e ".[test]" && pytest -q          # 31 tests
+ruff check .
+
+# Deploy: build + run the stack (needs Docker; pulls Crawl4AI + Chromium)
+cd .. && cp .env.example .env                       # adjust as needed
+docker compose up -d                                # adapter :3002 + docling
+curl -s http://127.0.0.1:3002/health
+
+# Wire Hermes (see hermes-config.example.yaml), then smoke-test:
+./verify.sh                                         # 4-case live check
+python adapter/smoke_sdk.py                         # Firecrawl-SDK wire check
+```
+
+Stealth note: hostile sites need `STEALTH_MODE=undetected` (default) and, for hardened WAFs,
+residential proxies via `PROXY_*` — paid/non-OSS, so opt-in only.
 
 ## Caveats
 
