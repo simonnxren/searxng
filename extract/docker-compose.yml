@@ -1,0 +1,53 @@
+# Web-extract backend: the Crawl4AI adapter + a Docling sidecar.
+#
+#   docker compose up -d          # build + run adapter (:3002) and docling (internal)
+#
+# Hermes points at http://127.0.0.1:3002 (FIRECRAWL_API_URL). The adapter reaches Docling at
+# http://docling:5001 on the compose network. To enable the response cache, join the SearXNG
+# Valkey (uncomment the `searxng` network + VALKEY_URL below) and set CACHE_ENABLED=true.
+
+name: web-extract
+
+services:
+  adapter:
+    container_name: web-extract-adapter
+    build: ./adapter
+    restart: unless-stopped
+    ports:
+      # Local-only bind, matching the SearXNG posture.
+      - "127.0.0.1:${ADAPTER_PORT:-3002}:3002"
+    env_file:
+      - path: ./.env
+        required: false
+    environment:
+      DOCLING_URL: http://docling:5001
+      # Cache (optional): reuse the SearXNG Valkey on a separate logical DB.
+      # CACHE_ENABLED: "true"
+      # VALKEY_URL: valkey://searxng-valkey:6379/1
+    depends_on:
+      - docling
+    shm_size: "1g"  # headless Chromium needs shared memory
+    networks:
+      - default
+      # - searxng   # uncomment to reach searxng-valkey for caching
+
+  docling:
+    container_name: web-extract-docling
+    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    restart: unless-stopped
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+    volumes:
+      - docling-models:/opt/app-root/src/.cache
+    expose:
+      - "5001"  # internal only; the adapter calls it as http://docling:5001
+
+# To enable caching, attach the external network created by ../searxng/docker-compose.yml.
+# Verify its real name with `docker network ls` (compose project "searxng" -> "searxng_default").
+# networks:
+#   searxng:
+#     external: true
+#     name: searxng_default
+
+volumes:
+  docling-models:

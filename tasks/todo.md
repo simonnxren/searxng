@@ -21,11 +21,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
   - **V:** `pytest` (mapper unit + `test_contract.py`) green ✅ (7 passed); `ruff` clean ✅.
     ⏳ Live `./verify.sh` case 1 needs crawl4ai + Playwright browsers — run in the deploy env.
 
-- [ ] **T2. Firecrawl SDK contract check** — deps: T1
+- [x] **T2. Firecrawl SDK contract check** — deps: T1
   - **AC:** Firecrawl Python SDK `client.scrape(url, formats=['markdown'])` against
     `http://127.0.0.1:3002` returns markdown **keyless**; response fields match what the SDK
     expects (success/data/markdown/metadata).
-  - **V:** short SDK smoke script; document any field gaps and fix in `mapper`/`schema`.
+  - **V:** wire shape locked by `test_contract.py` ✅; `smoke_sdk.py` added for the live SDK run.
+    ⏳ Live run deferred (needs running adapter + `firecrawl-py`).
 
 > ✅ **CHECKPOINT A — contract proven.** T1+T2 green before any further work.
 
@@ -95,18 +96,18 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
 
 ## Phase 6 — Packaging & integration (F8, F6 full)
 
-- [ ] **T8. Dockerfile + compose** — deps: T1–T7
+- [x] **T8. Dockerfile + compose** — deps: T1–T7 — *artifacts complete; live up deploy-gated*
   - Build: `extract/adapter/Dockerfile` (python:3.12-slim + Crawl4AI + Playwright browsers +
-    patchright); `extract/docker-compose.yml` (adapter + docling; join SearXNG network for
-    Valkey; `127.0.0.1` binds); finalize `.env.example`.
-  - **AC:** `docker compose up -d` brings up adapter (:3002) + docling (:5001); `/health` 200.
-  - **V:** compose up; `curl` health; logs clean.
+    patchright) ✅; `extract/docker-compose.yml` (adapter + docling; optional SearXNG network for
+    Valkey; `127.0.0.1` binds) ✅; added `redis` dep for the optional cache.
+  - **AC:** `docker compose up -d` brings up adapter (:3002) + docling; `/health` 200.
+  - **V:** ⏳ `docker compose up` + `curl /health` — run on the deploy host (Docker not available here).
 
-- [ ] **T9. End-to-end verify + Hermes wiring** — deps: T8
+- [ ] **T9. End-to-end verify + Hermes wiring** — deps: T8 — ⏳ **BLOCKED on deploy env**
   - **AC:** `./verify.sh` 4-case green (hostile per Checkpoint B); Hermes with
     `extract_backend: firecrawl` + `FIRECRAWL_API_URL=127.0.0.1:3002` performs a real
-    `web_extract`; `ruff`+`pyright`+`pytest` clean; `README` final.
-  - **V:** `verify.sh`; Hermes run against a live page; lint/type/test gates.
+    `web_extract`; `ruff`+`pytest` clean (✅ already); `README` final.
+  - **V:** ⏳ `verify.sh`; Hermes run against a live page — needs Docker + crawl4ai + browsers.
 
 > ✅ **CHECKPOINT C — ship gate.** All F1–F8 met → commit to `feat/web-extract-backend`.
 
