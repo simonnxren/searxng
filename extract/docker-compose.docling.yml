@@ -1,0 +1,42 @@
+# Docling document-conversion sidecar (CPU).
+#
+# Purpose: convert SCANNED / image-only PDFs (and any formats Firecrawl can't parse
+# locally) to Markdown via OCR. Born-digital PDFs and Office docs are handled by
+# Firecrawl itself — do NOT route those here (CPU OCR is ~13 s/page).
+#
+# Runnable as-is:  docker compose -f docker-compose.docling.yml up -d
+# API:             POST http://127.0.0.1:5001/v1/convert/source   (to_formats=["md"])
+# Health:          GET  http://127.0.0.1:5001/health
+#
+# This service is OPTIONAL for the MVP. Add a content-type router in front of Firecrawl
+# (out of MVP scope) only when a scanned PDF comes back empty. See SETUP.md.
+
+name: docling-sidecar
+
+services:
+  docling:
+    container_name: docling-serve
+    # CPU build. Verify the current tag/registry against the Docling project:
+    # https://github.com/docling-project/docling-serve  (also mirrored on quay.io)
+    image: ghcr.io/docling-project/docling-serve-cpu:latest
+    restart: unless-stopped
+    ports:
+      # Local-only bind, matching the repo's posture.
+      - "127.0.0.1:5001:5001"
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+      # Pre-download OCR models into the image cache on first run; for fully offline
+      # use, run `docling-tools models download` and mount the cache instead.
+    volumes:
+      - docling-models:/opt/app-root/src/.cache
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/health')\" || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  docling-models:

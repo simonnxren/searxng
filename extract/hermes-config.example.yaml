@@ -1,0 +1,24 @@
+# Hermes Agent — web search + extract configuration for this self-hosted stack.
+#
+# Merge this `web:` block into your Hermes config.yaml (usually ~/.hermes/config.yaml),
+# or set the equivalent env vars (see ../extract/.env.example, section B).
+#
+# Resolution order Hermes uses: per-capability keys > shared `backend` > env auto-detect.
+
+web:
+  # Search via the existing SearXNG instance in ../searxng/ (search-only).
+  search_backend: "searxng"
+  # Extract via the self-hosted Firecrawl in this directory (native /v2/scrape).
+  extract_backend: "firecrawl"
+
+# Required environment (set in Hermes' environment, not in this YAML):
+#
+#   SEARXNG_URL=http://127.0.0.1:8080        # existing SearXNG search backend
+#   FIRECRAWL_API_URL=http://127.0.0.1:3002  # self-hosted Firecrawl extract backend
+#   USE_DB_AUTHENTICATION=false              # keyless self-host
+#   # FIRECRAWL_API_KEY=local-dev-key        # only if you set TEST_API_KEY on Firecrawl
+#
+# Smoke-test the wire contract (matches what Hermes' Firecrawl SDK sends):
+#   curl -s http://127.0.0.1:3002/v2/scrape \
+#     -H 'Content-Type: application/json' \
+#     -d '{"url":"https://example.com","formats":["markdown","html"]}'
