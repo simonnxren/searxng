@@ -32,7 +32,7 @@ pass=0; fail=0
 scrape() { # <label> <url>
   local label="$1" url="$2" body http
   body="$(curl -sS --max-time 90 -w $'\n%{http_code}' "${ADAPTER_URL}/v2/scrape" \
-    -H 'Content-Type: application/json' "${AUTH[@]}" \
+    -H 'Content-Type: application/json' ${AUTH[@]+"${AUTH[@]}"} \
     -d "{\"url\":\"${url}\",\"formats\":[\"markdown\"]}" 2>/dev/null)" || {
       printf '  [FAIL] %-22s connection error to %s\n' "$label" "$ADAPTER_URL"; fail=$((fail+1)); return; }
 
