@@ -105,12 +105,12 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance cri
 
 - [~] **T9. End-to-end verify + Hermes wiring** — deps: T8 — *partially verified live*
   - **AC:** `verify.sh` cases green; Hermes performs a real `web_extract`.
-  - **V (real run, crawl4ai 0.9.0 + Chromium):** ✅ `/health`; ✅ live `POST /v2/scrape` returns the
-    exact Firecrawl shape (markdown+html+metadata); ✅ `verify.sh` cooperative + cloudflare.com PASS;
-    ✅ default `STEALTH_MODE=undetected` works headless. 🐛 Fixed a `verify.sh` bash-3.2 empty-array
-    bug. ❌ PDF case FAILS — extension-less PDF URLs (e.g. `arxiv.org/pdf/…`) aren't detected as PDF,
-    so they skip Docling; needs **content-type detection** + Docling running.
-    ⏳ Remaining: `docker compose` full stack, Docling doc path, Hermes app e2e, a real WAF site + proxies.
+  - **V (real run, crawl4ai 0.9.0 + Chromium + docling-serve-cpu):** ✅ `/health`; ✅ live `POST /v2/scrape`
+    returns the exact Firecrawl shape (markdown+html+metadata); ✅ `verify.sh` cooperative + cloudflare.com
+    PASS; ✅ default `STEALTH_MODE=undetected` works headless; ✅ **PDF path verified** — born-digital `.pdf`
+    and extension-less `arxiv.org/pdf/…` both convert via Docling (content-type fallback fix).
+    🐛 Fixed: `verify.sh` bash-3.2 array bug + Docling request schema (`sources[kind=http]`).
+    ⏳ Remaining: full `docker compose` (build the adapter image), Hermes app e2e, a real WAF site + proxies.
 
 > ✅ **CHECKPOINT C — ship gate.** All F1–F8 met → commit to `feat/web-extract-backend`.
 
