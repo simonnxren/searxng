@@ -6,7 +6,7 @@ routing (T6) extend this; T1 covers the basic markdown+html path.
 """
 
 from .config import Settings
-from .mapper import CrawlOptions, CrawlResult
+from .mapper import CrawlOptions, CrawlResult, run_config_kwargs
 
 
 async def scrape(options: CrawlOptions, settings: Settings) -> CrawlResult:
@@ -21,9 +21,7 @@ async def scrape(options: CrawlOptions, settings: Settings) -> CrawlResult:
     run_config = CrawlerRunConfig(
         cache_mode=CacheMode.BYPASS,
         markdown_generator=md_generator,
-        excluded_tags=options.excluded_tags or None,
-        css_selector=options.css_selector,
-        page_timeout=options.page_timeout_ms,
+        **run_config_kwargs(options),
     )
 
     async with AsyncWebCrawler() as crawler:
@@ -44,5 +42,7 @@ async def scrape(options: CrawlOptions, settings: Settings) -> CrawlResult:
         markdown=markdown,
         html=result.cleaned_html,
         title=metadata.get("title"),
+        description=metadata.get("description"),
+        language=metadata.get("language"),
         error=result.error_message,
     )

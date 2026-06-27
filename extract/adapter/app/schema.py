@@ -21,6 +21,8 @@ class ScrapeRequest(BaseModel):
 
 class ScrapeMetadata(BaseModel):
     title: str | None = None
+    description: str | None = None
+    language: str | None = None
     sourceURL: str  # noqa: N815 — Firecrawl wire name
     statusCode: int  # noqa: N815
 

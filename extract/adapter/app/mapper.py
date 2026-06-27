@@ -32,7 +32,28 @@ class CrawlResult:
     markdown: str | None = None
     html: str | None = None
     title: str | None = None
+    description: str | None = None
+    language: str | None = None
     error: str | None = None
+
+
+def run_config_kwargs(options: CrawlOptions) -> dict:
+    """Pure: option-derived kwargs for Crawl4AI's CrawlerRunConfig.
+
+    Only includes keys that are actually set, so unset options keep Crawl4AI's own defaults.
+    `only_main_content` is intentionally absent — it drives the markdown generator's content
+    filter in crawler.py, not the run config.
+    """
+    kwargs: dict = {}
+    if options.excluded_tags:
+        kwargs["excluded_tags"] = options.excluded_tags
+    if options.css_selector:
+        kwargs["css_selector"] = options.css_selector
+    if options.page_timeout_ms:
+        kwargs["page_timeout"] = options.page_timeout_ms  # Crawl4AI page_timeout is ms
+    if options.wait_for_ms:
+        kwargs["delay_before_return_html"] = options.wait_for_ms / 1000  # Crawl4AI wants seconds
+    return kwargs
 
 
 def to_crawl_options(req: ScrapeRequest) -> CrawlOptions:
@@ -59,6 +80,8 @@ def to_response(req: ScrapeRequest, result: CrawlResult) -> ScrapeResponse:
         html=result.html if "html" in formats else None,
         metadata=ScrapeMetadata(
             title=result.title,
+            description=result.description,
+            language=result.language,
             sourceURL=result.url,
             statusCode=result.status_code,
         ),
