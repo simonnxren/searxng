@@ -41,10 +41,17 @@ Run these from the `searxng/` directory.
 
 ```text
 .
+├── SPEC.md                    # Spec for the web-extract backend
 ├── docs/
 │   ├── AGENT_INTEGRATION.md   # Agent-facing API guide and client snippets
-│   └── SEARXNG_SETUP.md       # Full deployment, config, security, and troubleshooting guide
-└── searxng/
+│   ├── SEARXNG_SETUP.md       # Full deployment, config, security, and troubleshooting guide
+│   └── ideas/                 # Design one-pagers
+├── tasks/                     # Implementation plan + task checklist
+├── extract/                   # Web-extract backend (Crawl4AI adapter) for Hermes
+│   ├── adapter/               # FastAPI service over Crawl4AI
+│   ├── docker-compose.yml
+│   └── .env.example
+└── searxng/                   # SearXNG search backend
     ├── .env.example
     ├── docker-compose.yml
     └── core-config/

@@ -1,6 +1,6 @@
 # Task List — Hermes Web-Extract Backend (Crawl4AI adapter)
 
-> Plan: [plan.md](plan.md) · Spec: [../SPEC.md](../SPEC.md) · Status: **awaiting review**
+> Plan: [plan.md](plan.md) · Spec: [../SPEC.md](../SPEC.md) · Status: **8/9 tasks done — T9 blocked on deploy env**
 > Vertical slices — each task is one complete path. Do in order; respect checkpoints.
 
 Legend: `[ ]` todo · `[~]` in progress · `[x]` done · **AC** = acceptance criteria · **V** = verification

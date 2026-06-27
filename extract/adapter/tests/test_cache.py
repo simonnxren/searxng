@@ -9,7 +9,9 @@ from app.schema import ScrapeData, ScrapeMetadata, ScrapeRequest, ScrapeResponse
 def _resp(md: str) -> ScrapeResponse:
     return ScrapeResponse(
         success=True,
-        data=ScrapeData(markdown=md, metadata=ScrapeMetadata(sourceURL="https://x", statusCode=200)),
+        data=ScrapeData(
+            markdown=md, metadata=ScrapeMetadata(sourceURL="https://x", statusCode=200)
+        ),
     )
 
 

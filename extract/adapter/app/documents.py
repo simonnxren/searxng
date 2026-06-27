@@ -54,7 +54,10 @@ async def convert_via_docling(url: str, docling_url: str) -> CrawlResult:
         resp = await client.post(f"{docling_url}/v1/convert/source", json=payload)
     if resp.status_code != 200:
         return CrawlResult(
-            success=False, status_code=resp.status_code, url=url, error=f"docling {resp.status_code}"
+            success=False,
+            status_code=resp.status_code,
+            url=url,
+            error=f"docling {resp.status_code}",
         )
     data = resp.json()
     doc = data.get("document") or {}
@@ -68,7 +71,9 @@ async def convert_via_docling(url: str, docling_url: str) -> CrawlResult:
     )
 
 
-async def scrape_or_convert(req: ScrapeRequest, settings: Settings, scraper: Scraper) -> CrawlResult:
+async def scrape_or_convert(
+    req: ScrapeRequest, settings: Settings, scraper: Scraper
+) -> CrawlResult:
     """Route a request to Crawl4AI or Docling and return an engine-agnostic result."""
     kind = document_kind(req.url)
     if kind == "office":

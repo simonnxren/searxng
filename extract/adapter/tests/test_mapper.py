@@ -33,7 +33,11 @@ def test_to_response_happy_markdown() -> None:
 def test_to_response_includes_html_when_requested() -> None:
     req = ScrapeRequest(url="https://example.com", formats=["markdown", "html"])
     result = CrawlResult(
-        success=True, status_code=200, url="https://example.com", markdown="# Hi", html="<h1>Hi</h1>"
+        success=True,
+        status_code=200,
+        url="https://example.com",
+        markdown="# Hi",
+        html="<h1>Hi</h1>",
     )
     res = to_response(req, result)
     assert res.data is not None

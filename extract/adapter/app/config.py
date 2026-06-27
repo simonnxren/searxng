@@ -8,18 +8,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    adapter_port: int = 3002
-    # Output formats used when the caller omits `formats`.
-    default_formats: list[str] = ["markdown"]
-    # Stealth tier for Crawl4AI: undetected | stealth | off. Wired in T5.
+    # Stealth tier for Crawl4AI: undetected | stealth | off.
     stealth_mode: str = "undetected"
-    # Optional residential proxy (paid; wired in T5). Kept here so config is the single source.
+    # Optional residential proxy (paid; a per-request `proxy` can override).
     proxy_server: str | None = None
     proxy_username: str | None = None
     proxy_password: str | None = None
-    # Document sidecar (wired in T6).
+    # Document sidecar (office docs + scanned PDFs).
     docling_url: str = "http://127.0.0.1:5001"
-    # Optional response cache (wired in T7).
+    # Optional response cache (reuses the SearXNG Valkey).
     cache_enabled: bool = False
     valkey_url: str | None = None
     cache_ttl: int = 3600
